@@ -44,6 +44,31 @@ def run_sample_queries():
     df_value = con.execute(query_value).df()
     print(df_value.to_string(index=False))
 
+    print("\n=== TOP 3 PLAYERS BY POSITION (TOTAL POINTS) ===")
+    query_position = """
+                     SELECT
+                         p.position_code,
+                         p.full_name,
+                         t.short_name AS team,
+                         f.price_millions,
+                         f.total_points
+                     FROM fact_player_season_stat f
+                              JOIN dim_player p ON f.player_id = p.player_id
+                              JOIN dim_team t ON f.team_id = t.team_id
+                     QUALIFY ROW_NUMBER() OVER (
+                         PARTITION BY p.position_code
+                         ORDER BY f.total_points DESC
+                     ) <= 3
+                     ORDER BY
+                         CASE p.position_code
+                             WHEN 'GKP' THEN 1 WHEN 'DEF' THEN 2
+                             WHEN 'MID' THEN 3 WHEN 'FWD' THEN 4 ELSE 5
+                         END,
+                         f.total_points DESC;
+                     """
+    df_position = con.execute(query_position).df()
+    print(df_position.to_string(index=False))
+
     con.close()
 
 
