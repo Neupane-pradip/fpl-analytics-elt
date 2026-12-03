@@ -135,3 +135,13 @@ A failure-notification step references the repository secret `SLACK_WEBHOOK_URL`
 ## Limitations
 
 The pipeline depends on the external API's availability and response schema. It has no extraction retry loop or transaction spanning every stage, and history is kept at daily (not per-gameweek) granularity. A failed run can leave partially refreshed outputs. This is an independent learning project, not an official Fantasy Premier League service.
+
+## AI assistance
+
+Parts of this project were developed with help from Claude, Anthropic's AI coding assistant:
+
+- the pytest test suite and its GitHub Actions workflow
+- the daily price-history snapshots and the price-change query
+- the best-players-by-position query
+- GitHub Actions version updates
+- the architecture diagram and parts of this README
