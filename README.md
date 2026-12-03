@@ -81,7 +81,17 @@ Assertions cover:
 - Prices greater than zero and at most 30 million.
 - Nonnegative minutes played.
 
-These checks raise an error on detected violations. They do not constitute a complete automated test suite.
+These checks raise an error on detected violations.
+
+## Automated tests
+
+Unit and integration tests in `tests/` run each pipeline stage against a small fake API response, so they need no internet access and give the same result every time:
+
+```sh
+python -m pytest -v
+```
+
+They cover API error handling (mocked HTTP), raw-table loading, transformation rules (price conversion, position mapping, type casting), and confirm that the data-quality suite rejects bad data. The [`tests.yml`](.github/workflows/tests.yml) workflow runs them on every push and pull request.
 
 ## Automation
 

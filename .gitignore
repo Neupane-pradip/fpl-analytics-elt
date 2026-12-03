@@ -12,10 +12,15 @@ data/raw/*
 *.duckdb
 *.sqlite
 
-# Environment variables
+# Environment variables / secrets
 .env
 
 # IDE
 .vscode/
-.idea/!/data/raw/
-!/data/raw/
+.idea/
+
+# Claude Code local settings (personal, not for the repo)
+.claude/
+
+# Test cache
+.pytest_cache/
