@@ -2,6 +2,11 @@
 
 A Python and DuckDB learning project that turns a Fantasy Premier League API snapshot into relational tables for player and team analysis.
 
+[![Tests](https://github.com/Neupane-pradip/fpl-analytics-elt/actions/workflows/tests.yml/badge.svg)](https://github.com/Neupane-pradip/fpl-analytics-elt/actions/workflows/tests.yml)
+[![Daily pipeline](https://github.com/Neupane-pradip/fpl-analytics-elt/actions/workflows/scheduled_pipeline.yml/badge.svg)](https://github.com/Neupane-pradip/fpl-analytics-elt/actions/workflows/scheduled_pipeline.yml)
+
+![Animated architecture: a daily GitHub Actions run restores yesterday's database, extracts the FPL API, loads raw tables, builds a star schema, passes a quality gate, appends a daily snapshot, and uploads the database for the next run](docs/architecture.svg)
+
 ```text
 FPL bootstrap-static API
   → raw JSON
