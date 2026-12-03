@@ -1,12 +1,15 @@
 """
 Tests for each pipeline step. Run them with:  python -m pytest
 """
+from datetime import date
+
 import duckdb
 import pytest
 import requests
 
 from src import extract
 from src.data_quality import run_data_quality_checks
+from src.snapshot import take_snapshot
 from tests.conftest import build_database
 
 
@@ -94,3 +97,38 @@ def test_data_quality_catches_player_with_unknown_team(tmp_path, fake_api_respon
     bad_db = build_database(tmp_path, fake_api_response)
     with pytest.raises(ValueError, match="data quality"):
         run_data_quality_checks(db_path=bad_db)
+
+
+# ---------------------------------------------------------------------------
+# SNAPSHOTS: history must build up over days, without duplicates
+# ---------------------------------------------------------------------------
+DAY_1 = date(2026, 12, 1)
+DAY_2 = date(2026, 12, 2)
+
+
+def test_snapshot_saves_one_row_per_player(db_path):
+    assert take_snapshot(db_path=db_path, snapshot_date=DAY_1) == 3
+
+
+def test_running_twice_on_same_day_does_not_duplicate(db_path):
+    take_snapshot(db_path=db_path, snapshot_date=DAY_1)
+    take_snapshot(db_path=db_path, snapshot_date=DAY_1)
+    assert query(db_path, "SELECT COUNT(*) FROM fact_player_snapshot") == [(3,)]
+
+
+def test_history_survives_a_full_pipeline_rebuild(tmp_path, fake_api_response):
+    db = build_database(tmp_path, fake_api_response)
+    take_snapshot(db_path=db, snapshot_date=DAY_1)
+
+    # Next day: Haaland's price rises from £15.7m to £15.9m, and the pipeline rebuilds everything
+    fake_api_response["elements"][2]["now_cost"] = 159
+    build_database(tmp_path, fake_api_response)
+    take_snapshot(db_path=db, snapshot_date=DAY_2)
+
+    assert query(db, "SELECT COUNT(DISTINCT snapshot_date) FROM fact_player_snapshot") == [(2,)]
+    change = query(db, f"""
+        SELECT previous_price, price_millions, price_change
+        FROM v_player_price_changes
+        WHERE player_id = 3 AND snapshot_date = '{DAY_2}'
+    """)
+    assert change == [(15.7, 15.9, 0.2)]

@@ -69,6 +69,38 @@ def run_sample_queries():
     df_position = con.execute(query_position).df()
     print(df_position.to_string(index=False))
 
+    print("\n=== BIGGEST PRICE CHANGES SINCE FIRST SNAPSHOT ===")
+    has_history = con.execute(
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'fact_player_snapshot'"
+    ).fetchone()[0]
+    days = con.execute(
+        "SELECT COUNT(DISTINCT snapshot_date) FROM fact_player_snapshot"
+    ).fetchone()[0] if has_history else 0
+
+    if days < 2:
+        print(f"Not enough history yet ({days} day(s) saved). Price changes appear after 2+ daily runs.")
+    else:
+        query_price_changes = """
+                              SELECT
+                                  p.full_name,
+                                  p.position_code,
+                                  arg_min(s.price_millions, s.snapshot_date) AS first_price,
+                                  arg_max(s.price_millions, s.snapshot_date) AS latest_price,
+                                  ROUND(latest_price - first_price, 1)       AS change,
+                                  MIN(s.snapshot_date)                       AS since
+                              FROM fact_player_snapshot s
+                                       JOIN dim_player p ON s.player_id = p.player_id
+                              GROUP BY p.full_name, p.position_code
+                              HAVING change <> 0
+                              ORDER BY ABS(change) DESC, change DESC
+                                  LIMIT 10;
+                              """
+        df_changes = con.execute(query_price_changes).df()
+        if df_changes.empty:
+            print(f"No price changes across {days} days of history.")
+        else:
+            print(df_changes.to_string(index=False))
+
     con.close()
 
 

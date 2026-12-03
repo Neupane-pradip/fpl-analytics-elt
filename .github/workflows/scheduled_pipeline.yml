@@ -6,6 +6,10 @@ on:
     - cron: '0 6 * * *'
   workflow_dispatch: # Enables manual trigger button in GitHub UI
 
+permissions:
+  contents: read
+  actions: read # needed to download the previous run's database artifact
+
 jobs:
   execute-elt:
     runs-on: ubuntu-latest
@@ -25,6 +29,24 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # ----------------------------------------------------------------------
+      # 0. RESTORE YESTERDAY'S DATABASE (keeps the price history growing)
+      # Each runner starts empty, so we download the database from the last
+      # successful run. It contains fact_player_snapshot with all past days.
+      # ----------------------------------------------------------------------
+      - name: Download previous DuckDB database
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow scheduled_pipeline.yml \
+                     --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+                                   --name fpl-duckdb-database --dir data; then
+            echo "Restored database from run $RUN_ID"
+          else
+            echo "No previous database found - starting a new history"
+          fi
+
       - name: Execute Main Pipeline
         run: python main.py
 
@@ -37,7 +59,7 @@ jobs:
         with:
           name: fpl-duckdb-database
           path: data/fpl.duckdb
-          retention-days: 7 # Keeps database downloadable for 7 days
+          retention-days: 90 # Also the history backup: the next run restores from it
 
       # ----------------------------------------------------------------------
       # 2. FAILURE ALERT (Slack / Discord / Webhook)
